@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AquaRevive – Microplastic Analyzer</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", sans-serif;
+      background-color: #f4f9f9;
+      color: #333;
+      text-align: center;
+    }
+    header {
+      background-color: #0077aa;
+      color: white;
+      padding: 20px;
+      font-size: 2em;
+      font-weight: bold;
+    }
+    main {
+      padding: 20px;
+      max-width: 700px;
+      margin: auto;
+    }
+    input[type="file"] {
+      margin: 20px 0;
+    }
+    canvas {
+      max-width: 100%;
+      border: 1px solid #ccc;
+      margin-top: 10px;
+    }
+    #result {
+      font-size: 1.2em;
+      margin-top: 20px;
+      padding: 10px;
+      background-color: #e3f7e3;
+      display: inline-block;
+      border-radius: 5px;
+    }
+    footer {
+      margin-top: 30px;
+      font-size: 0.9em;
+      color: #777;
+    }
+  </style>
+</head>
+<body>
+  <header>AquaRevive</header>
+  <main>
+    <p>Upload a microscope image of Nile Red-stained water to analyze for microplastics and microorganisms.</p>
+    <input type="file" id="upload" accept="image/*" />
+    <canvas id="canvas"></canvas>
+    <div id="result">Awaiting image upload...</div>
+  </main>
+  <footer>&copy; 2025 AquaRevive. All rights reserved.</footer>
+
+  <script>
+    const upload = document.getElementById('upload');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const result = document.getElementById('result');
+
+    upload.addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (!file) {
+        result.innerText = "No file selected.";
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+        analyzeImage();
+      };
+      img.src = URL.createObjectURL(file);
+    });
+
+    function analyzeImage() {
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+      let microplasticCount = 0;
+      let microorganismCount = 0;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+
+        // Microplastics: bright red/yellow (Nile Red stain)
+        const isMicroplastic = r > 150 && g < 130 && b < 120 && r > g && r > b;
+
+        // Microorganisms (basic): very dark spots
+        const brightness = (r + g + b) / 3;
+        const isMicroorganism = brightness < 60;
+
+        if (isMicroplastic) {
+          microplasticCount++;
+          // highlight in green
+          data[i] = 0;
+          data[i + 1] = 255;
+          data[i + 2] = 0;
+        } else if (isMicroorganism) {
+          microorganismCount++;
+          // highlight in blue
+          data[i] = 0;
+          data[i + 1] = 0;
+          data[i + 2] = 255;
+        }
+      }
+
+      ctx.putImageData(imageData, 0, 0);
+
+      // Estimate particles roughly
+      const approxPlasticParticles = Math.round(microplasticCount / 200);
+      const approxMicroorganismParticles = Math.round(microorganismCount / 500);
+
+      result.innerHTML = `
+        🧫 Estimated Microplastic Clusters: <strong>${approxPlasticParticles}</strong><br/>
+        🧬 Estimated Microorganism Clusters: <strong>${approxMicroorganismParticles}</strong>
+      `;
+    }
+  </script>
+</body>
+</html>
